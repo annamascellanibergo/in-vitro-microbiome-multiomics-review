@@ -141,17 +141,27 @@ stopifnot(!anyNA(d$sid), !anyDuplicated(d$sid))
 DEPTH_LEVELS <- c("No cross-layer statistic", "Cross-layer association", "Joint cross-layer model")
 blank <- function(x) is.na(x) | trimws(x) %in% c("", "NA", "Not reported", "Not applicable", "None")
 
+breadth_field <- intersect(c("Integration breadth", "Pairwise vs Multi-block"), names(raw))
+if (length(breadth_field) != 1L) stop("Expected one integration breadth column (BB).")
+breadth_levels <- c("Pairwise (two layers)", "Multi-layer (three or more)", "Not applicable")
+breadth_values <- stringr::str_squish(raw[[breadth_field]])
+# Earlier workbooks used different labels and treated empty breadth cells as None.
+if (breadth_field == "Pairwise vs Multi-block") {
+  breadth_values <- recode(replace_na(breadth_values, "None"),
+                           "Pairwise (2 omics)" = breadth_levels[1],
+                           "Multi-block (>=3 omics)" = breadth_levels[2],
+                           "None" = breadth_levels[3])
+}
+invalid <- !breadth_values %in% breadth_levels
+if (any(invalid)) stop("Unexpected integration breadth in BB: ",
+                       paste(unique(breadth_values[invalid]), collapse = ", "))
+
 d <- d |>
   mutate(
     depth = factor(recode(trimws(`Integration Type`),
                           "No cross-layer statistic documented" = "No cross-layer statistic"),
                    levels = DEPTH_LEVELS),
-    ## NB: four cells hold the literal string "None", not an empty cell.
-    breadth = factor(recode(tidyr::replace_na(trimws(`Pairwise vs Multi-block`), "None"),
-                            "Pairwise (2 omics)"      = "Pairwise (2 layers)",
-                            "Multi-block (>=3 omics)" = "Multi-block (\u22653 layers)",
-                            "None"                    = "None (no integration)"),
-                     levels = c("Pairwise (2 layers)", "Multi-block (\u22653 layers)", "None (no integration)")),
+    breadth = factor(breadth_values, levels = breadth_levels),
     ## omics layers actually profiled
     has_mg  = grepl("^Yes", `Metagenomics`),
     has_mt  = trimws(`Metatranscriptomics`) == "Yes",
@@ -183,7 +193,6 @@ METHOD_COLS <- c("Base Statistical Methods", "All_Multivariate", "Machine Learni
                  "Regression based methods", "Pathway/Functional Enrichment Methods",
                  "Network-based Method specification", "Factorization Approaches")
 depth_field <- "Integration Type"
-breadth_field <- "Pairwise vs Multi-block"
 network_field <- "Network-based Methods"
 family_fields <- c(METHOD_COLS, network_field)
 small_field <- "Method Tailored for Small N"
@@ -280,7 +289,7 @@ t5 <- d |>
             `IQR samples` = paste0(quantile(n_samples, .25, na.rm = TRUE), "\u2013",
                                    quantile(n_samples, .75, na.rm = TRUE)),
             `mean omics layers` = round(mean(n_layers_core), 2),
-            `multi-block (%)` = pct(sum(breadth == "Multi-block (\u22653 layers)"), n()),
+            `multi-layer (%)` = pct(sum(breadth == "Multi-layer (three or more)"), n()),
             `network (%)` = pct(sum(network_used), n()),
             `small-n aware (%)` = pct(sum(small_n_aware), n()),
             `longitudinal-capable (%)` = pct(sum(longit_ok), n()),
@@ -493,7 +502,7 @@ add_html_table <- function(tab, title, note) {
   show_table(tab, title, note)
 }
 add_html_table( d |> filter(depth=="Joint cross-layer model") |>
-                  select(sid,Title,DOI,`Integration Type`,`Pairwise vs Multi-block`,
+                  select(sid,Title,DOI,`Integration Type`, `Integration breadth` = breadth,
                          all_of(METHOD_COLS),`Method Tailored for Small N`,`Internal Validation`),
                 "Study-level evidence for joint cross-layer models",
                 "Recorded fields are reproduced without inferring a framework from the integration tier. RDA constraints and shared model inputs require article-level confirmation.")
