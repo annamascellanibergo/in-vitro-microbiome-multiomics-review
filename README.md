@@ -1,4 +1,4 @@
-# A Scoping Review of Study Designs, Integration Methods, Reporting Quality and Reproducibility in Multi-Omics Analysis of *In Vitro* Microbiome Systems
+# A Scoping Review of Study Designs, Integration Methods, Reproducibility, and Methodological Gaps in Multi-Omics Analysis of *In Vitro* Microbiome Systems
 
 This repository contains the R code for the analyses of the 102 studies included in the scoping review. The Figure 2 script reproduces the PRISMA study selection diagram from screening counts recorded in the script. The remaining analyses use the study-level data in Supplementary Appendix 2 to reproduce manuscript Figures 3–7, Supplementary Figures 1–3, and Supplementary Tables S1–S16.
 
